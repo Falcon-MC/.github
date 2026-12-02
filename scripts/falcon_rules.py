@@ -6,8 +6,10 @@ import sys
 SOURCE_EXTENSIONS = (".c", ".cc", ".cpp", ".h", ".hpp", ".inl")
 COMMIT_TYPES = "feat|fix|perf|refactor|docs|chore|ci|build|test|style|revert"
 COMMIT_TITLE = re.compile(r"^(" + COMMIT_TYPES + r")(\([a-z0-9._-]+\))?!?: [a-z0-9]")
-DEBUG_OUTPUT = re.compile(r"\bLOG_DEBUG\s*\(|\bprintf\s*\(")
-STDERR_OUTPUT = re.compile(r"\bstd::cerr\b")
+DEBUG_OUTPUT = re.compile(r"\bLOG_DEBUG\s*\(")
+CONSOLE_OUTPUT = re.compile(r"\bprintf\s*\(|\bstd::cerr\b")
+TEST_DIRECTORIES = ("Falcon.Network/tests/", "Falcon.Protocol/tests/", "Falcon.Server/tests/", "Falcon.Shared/Tests/")
+CONSOLE_EXAMPLE = "Falcon.Network/examples/Proxy/main.cpp"
 ONE_LINE_BODY = re.compile(r"\)\s*(const\s*)?(noexcept\s*)?(override\s*)?(final\s*)?\{\s*[^{}\s][^{}]*;\s*\}\s*;?\s*$")
 ORDERED_FILE = "src/Protocol/MinecraftPackets.cpp"
 ORDERED_PATTERNS = (
@@ -60,10 +62,10 @@ def check_sources(lines_by_file, errors, warnings):
     for path, lines in lines_by_file.items():
         if not path.endswith(SOURCE_EXTENSIONS):
             continue
-        # Test executables report assertion failures on stderr.
-        allow_stderr = path.startswith("Falcon.Server/tests/")
+        # test runners report failures and the proxy example exposes a console
+        allow_console = path.startswith(TEST_DIRECTORIES) or path == CONSOLE_EXAMPLE
         for number, text in lines:
-            if DEBUG_OUTPUT.search(text) or (not allow_stderr and STDERR_OUTPUT.search(text)):
+            if DEBUG_OUTPUT.search(text) or (not allow_console and CONSOLE_OUTPUT.search(text)):
                 errors.append(("Debug output left in the code", path, number, text.strip()))
             if ONE_LINE_BODY.search(text) and "[" not in text.split("(")[0]:
                 warnings.append(("Function body on one line", path, number, text.strip()))
